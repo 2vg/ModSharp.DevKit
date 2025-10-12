@@ -21,7 +21,6 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
     private readonly ILoggerFactory _loggerFactory;
     private readonly ServiceProvider _serviceProvider;
 
-    private readonly DevKitEventManager _eventManager;
     private readonly DevKitCommandManager _commandManager;
     private readonly DevKitChatManager _chatManager;
     private readonly DevKitTimerManager _timerManager;
@@ -54,14 +53,12 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
         services.AddSingleton(sharedSystem.GetLoggerFactory());
 
         // Register DevKit managers
-        services.AddSingleton<DevKitEventManager>();
         services.AddSingleton<DevKitCommandManager>();
         services.AddSingleton<DevKitChatManager>();
         services.AddSingleton<DevKitTimerManager>();
         services.AddSingleton<DevKitPlayerCacheManager>();
         services.AddSingleton<DevKitHookManager>();
 
-        services.AddSingleton<IDevKitEventManager>(sp => sp.GetRequiredService<DevKitEventManager>());
         services.AddSingleton<IDevKitCommandManager>(sp => sp.GetRequiredService<DevKitCommandManager>());
         services.AddSingleton<IDevKitChatManager>(sp => sp.GetRequiredService<DevKitChatManager>());
         services.AddSingleton<IDevKitTimerManager>(sp => sp.GetRequiredService<DevKitTimerManager>());
@@ -70,7 +67,6 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
 
         _serviceProvider = services.BuildServiceProvider();
 
-        _eventManager = _serviceProvider.GetRequiredService<DevKitEventManager>();
         _commandManager = _serviceProvider.GetRequiredService<DevKitCommandManager>();
         _chatManager = _serviceProvider.GetRequiredService<DevKitChatManager>();
         _timerManager = _serviceProvider.GetRequiredService<DevKitTimerManager>();
@@ -85,7 +81,6 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
 
         try
         {
-            _eventManager.Initialize();
             _chatManager.Initialize();
             _playerCacheManager.Initialize();
 
@@ -118,7 +113,6 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
 
         try
         {
-            _eventManager.Shutdown();
             _commandManager.Shutdown();
             _chatManager.Shutdown();
             _timerManager.Shutdown();
@@ -141,7 +135,6 @@ public sealed class ModSharpDevKit : IModSharpModule, IModSharpDevKit
     }
 
     // IModSharpDevKit implementation
-    public IDevKitEventManager GetEventManager() => _eventManager;
     public IDevKitCommandManager GetCommandManager() => _commandManager;
     public IDevKitChatManager GetChatManager() => _chatManager;
     public IDevKitTimerManager GetTimerManager() => _timerManager;

@@ -18,26 +18,31 @@ ModSharp DevKit is a helper library that makes commonly used features in plugin 
 
 ## Key Features
 
-### 1. EventManager - Simplified Event Management
+### 1. GameEventManager - Simplified Event Management (via Sharp.Extensions)
 
-Easily manage event hooks and listeners.
+Easily manage event hooks and listeners using ModSharp's official GameEventManager extension.
 
 ```csharp
-// Listen to typed event
-eventManager.ListenEvent<IEventPlayerDeath>(e =>
+// Get GameEventManager from Sharp.Extensions
+var eventManager = _sharedSystem.GetSharpModuleManager()
+    .GetOptionalSharpModuleInterface<IGameEventManager>("Sharp.Extensions.GameEventManager.IGameEventManager")
+    ?.Instance;
+
+// Listen to event
+eventManager.ListenEvent("player_death", e =>
 {
-    logger.LogInformation("{Victim} was killed by {Attacker}",
-        e.VictimController?.PlayerName,
-        e.KillerController?.PlayerName);
+    var victim = e.GetPlayerController("userid")?.PlayerName;
+    var attacker = e.GetPlayerController("attacker")?.PlayerName;
+    logger.LogInformation("{Victim} was killed by {Attacker}", victim, attacker);
 });
 
 // Hook event (can block)
-eventManager.HookEvent("player_say", e =>
+eventManager.HookEvent("player_say", (e, ref serverOnly) =>
 {
     var text = e.GetString("text");
     if (text.Contains("blocked"))
     {
-        return new HookReturnValue<bool>(EHookAction.SkipCallReturnOverride, false);
+        return new HookReturnValue<bool>(EHookAction.SkipCallReturnOverride);
     }
     return new HookReturnValue<bool>(EHookAction.Ignored);
 });
@@ -192,9 +197,11 @@ Add the following to your plugin project's `.csproj` file:
 ### 2. Use in Your Plugin
 
 ```csharp
+using Sharp.Extensions.GameEventManager;
+
 public class MyPlugin : IModSharpModule
 {
-    private IDevKitEventManager? _eventManager;
+    private IGameEventManager? _eventManager;
     private IDevKitCommandManager? _commandManager;
     private IDevKitTimerManager? _timerManager;
     private IDevKitPlayerCacheManager? _playerCache;
@@ -213,8 +220,12 @@ public class MyPlugin : IModSharpModule
             return;
         }
 
-        // Get each manager
-        _eventManager = devKit.Instance.GetEventManager();
+        // Get GameEventManager from Sharp.Extensions
+        var eventManagerInterface = _sharedSystem.GetSharpModuleManager()
+            .GetOptionalSharpModuleInterface<IGameEventManager>("Sharp.Extensions.GameEventManager.IGameEventManager");
+        _eventManager = eventManagerInterface?.Instance;
+
+        // Get DevKit managers
         _commandManager = devKit.Instance.GetCommandManager();
         _timerManager = devKit.Instance.GetTimerManager();
         _playerCache = devKit.Instance.GetPlayerCacheManager();
@@ -241,11 +252,11 @@ For complete usage examples, see:
 ## Benefits
 
 - **Concise Code**: No need to write boilerplate code
-- **Type Safety**: Improved type safety with typed event handlers
 - **Error Handling**: Automatic error handling and logging
 - **Memory Management**: Automatic cleanup of player data
 - **Priority Management**: Easy priority settings for events and callbacks
 - **Framework Compatibility**: Support for command prefix aliases (css_, sm_)
+- **Official Integration**: GameEventManager is officially maintained by ModSharp team
 
 <!--
 ## Available Managers

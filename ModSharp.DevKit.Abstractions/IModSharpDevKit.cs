@@ -14,11 +14,6 @@ public interface IModSharpDevKit
     static string Identity => typeof(IModSharpDevKit).FullName ?? nameof(IModSharpDevKit);
 
     /// <summary>
-    /// Get event management manager
-    /// </summary>
-    IDevKitEventManager GetEventManager();
-
-    /// <summary>
     /// Get command management manager
     /// </summary>
     IDevKitCommandManager GetCommandManager();

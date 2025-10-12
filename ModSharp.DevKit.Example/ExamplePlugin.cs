@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using ModSharp.DevKit.Abstractions;
 using ModSharp.DevKit.Abstractions.Managers;
+using Sharp.Extensions.GameEventManager;
 using Sharp.Shared;
 using Sharp.Shared.Enums;
 using Sharp.Shared.GameEvents;
@@ -23,7 +24,7 @@ public sealed class ExamplePlugin : IModSharpModule
     private readonly ILogger<ExamplePlugin> _logger;
     private readonly ISharedSystem _sharedSystem;
 
-    private IDevKitEventManager? _eventManager;
+    private IGameEventManager? _eventManager;
     private IDevKitCommandManager? _commandManager;
     private IDevKitChatManager? _chatManager;
     private IDevKitTimerManager? _timerManager;
@@ -82,8 +83,11 @@ public sealed class ExamplePlugin : IModSharpModule
 
             _logger.LogInformation("ModSharp DevKit found! Setting up examples...");
 
+            // Get GameEventManager from Sharp.Extensions
+            var eventManagerInterface = _sharedSystem.GetSharpModuleManager().GetOptionalSharpModuleInterface<IGameEventManager>("Sharp.Extensions.GameEventManager.IGameEventManager");
+            _eventManager = eventManagerInterface?.Instance;
+
             // Get each manager
-            _eventManager = devKit.Instance.GetEventManager();
             _commandManager = devKit.Instance.GetCommandManager();
             _chatManager = devKit.Instance.GetChatManager();
             _timerManager = devKit.Instance.GetTimerManager();
@@ -122,22 +126,22 @@ public sealed class ExamplePlugin : IModSharpModule
     {
         if (_eventManager is null) return;
 
-        // Listen to typed event
-        _eventManager.ListenEvent<IEventPlayerDeath>(e =>
+        // Listen to event
+        _eventManager.ListenEvent("player_death", e =>
         {
-            _logger.LogInformation("{Victim} was killed by {Attacker}",
-                e.VictimController?.PlayerName ?? "Unknown",
-                e.KillerController?.PlayerName ?? "World");
+            var victim = e.GetPlayerController("userid")?.PlayerName ?? "Unknown";
+            var attacker = e.GetPlayerController("attacker")?.PlayerName ?? "World";
+            _logger.LogInformation("{Victim} was killed by {Attacker}", victim, attacker);
         });
 
         // Hook event (can be blocked)
-        _eventManager.HookEvent("player_say", e =>
+        _eventManager.HookEvent("player_say", (e, ref serverOnly) =>
         {
             var text = e.GetString("text");
             if (text.Contains("blocked"))
             {
                 _logger.LogInformation("Blocked message: {Text}", text);
-                return new HookReturnValue<bool>(EHookAction.SkipCallReturnOverride, false);
+                return new HookReturnValue<bool>(EHookAction.SkipCallReturnOverride);
             }
             return new HookReturnValue<bool>(EHookAction.Ignored);
         });
@@ -328,11 +332,12 @@ public sealed class ExamplePlugin : IModSharpModule
         if (_playerCache is null || _eventManager is null) return;
 
         // Initialize data on player spawn
-        _eventManager.ListenEvent<IEventPlayerSpawn>(e =>
+        _eventManager.ListenEvent("player_spawn", e =>
         {
-            if (e.Controller is null) return;
+            var controller = e.GetPlayerController("userid");
+            if (controller is null) return;
 
-            var cache = _playerCache.GetPlayerCache(e.Controller);
+            var cache = _playerCache.GetPlayerCache(controller);
             if (cache is null) return;
 
             // Get or create player data using custom data store
@@ -346,36 +351,38 @@ public sealed class ExamplePlugin : IModSharpModule
                 };
                 _playerDataStore[cache.SteamId] = data;
                 
-                _logger.LogInformation("Player {Name} spawned, data initialized", e.Controller.PlayerName);
+                _logger.LogInformation("Player {Name} spawned, data initialized", controller.PlayerName);
             }
         });
 
         // Update data on kill
-        _eventManager.ListenEvent<IEventPlayerDeath>(e =>
+        _eventManager.ListenEvent("player_death", e =>
         {
-            if (e.KillerController is not null)
+            var killerController = e.GetPlayerController("attacker");
+            if (killerController is not null)
             {
-                var killerCache = _playerCache.GetPlayerCache(e.KillerController);
+                var killerCache = _playerCache.GetPlayerCache(killerController);
                 if (killerCache is not null && _playerDataStore.TryGetValue(killerCache.SteamId, out var killerData))
                 {
                     killerData.KillCount++;
                     
                     _logger.LogInformation("Player {Name} kills: {Kills}, deaths: {Deaths}",
-                        e.KillerController.PlayerName,
+                        killerController.PlayerName,
                         killerData.KillCount,
                         killerData.DeathCount);
                 }
             }
 
-            if (e.VictimController is not null)
+            var victimController = e.GetPlayerController("userid");
+            if (victimController is not null)
             {
-                var victimCache = _playerCache.GetPlayerCache(e.VictimController);
+                var victimCache = _playerCache.GetPlayerCache(victimController);
                 if (victimCache is not null && _playerDataStore.TryGetValue(victimCache.SteamId, out var victimData))
                 {
                     victimData.DeathCount++;
                     
                     _logger.LogInformation("Player {Name} kills: {Kills}, deaths: {Deaths}",
-                        e.VictimController.PlayerName,
+                        victimController.PlayerName,
                         victimData.KillCount,
                         victimData.DeathCount);
                 }
@@ -383,19 +390,20 @@ public sealed class ExamplePlugin : IModSharpModule
         });
 
         // Example of team change processing (check if player is placed in server)
-        _eventManager.ListenEvent<IEventPlayerTeam>(e =>
+        _eventManager.ListenEvent("player_team", e =>
         {
-            if (e.Controller is null) return;
+            var controller = e.GetPlayerController("userid");
+            if (controller is null) return;
 
             // Check if player is placed in server
-            if (_playerCache.IsPlayerInServer(e.Controller))
+            if (_playerCache.IsPlayerInServer(controller))
             {
-                var cache = _playerCache.GetPlayerCache(e.Controller);
+                var cache = _playerCache.GetPlayerCache(controller);
                 if (cache is not null && _playerDataStore.TryGetValue(cache.SteamId, out var data))
                 {
                     var playTime = DateTime.Now - data.ConnectTime;
                     _logger.LogInformation("Player {Name} changed team. Play time: {Time}, K/D: {Kills}/{Deaths}",
-                        e.Controller.PlayerName,
+                        controller.PlayerName,
                         playTime,
                         data.KillCount,
                         data.DeathCount);
