@@ -53,19 +53,15 @@ internal class DevKitPlayerCacheManager : IDevKitPlayerCacheManager, IClientList
 
     public IEnumerable<IPlayerCacheInfo> GetAllPlayerCaches()
     {
-        var result = new IPlayerCacheInfo[_activePlayerCount];
-        var resultIndex = 0;
-        
-        for (var i = 0; i < _playerCache.Length && resultIndex < _activePlayerCount; i++)
+        var r = _playerCache.TakeWhile(e => e != null).Take(_activePlayerCount).ToArray();
+        if (r is not null)
         {
-            if (_playerCache[i] is { } entry)
-            {
-                entry.Slot = new PlayerSlot(i);
-                result[resultIndex++] = entry;
-            }
+            return r!;
         }
-        
-        return result;
+        else
+        {
+            return [];
+        }
     }
 
     private readonly IClientManager _clientManager;
